@@ -6,7 +6,7 @@
 
 ## 环境要求与目录结构
 
-需要 Node.js `>= 22` 与 DeepSeek Harness (`dsh`) `>= 0.1.7-rc.2`（本项目零外部运行时依赖）。
+需要 Node.js `>= 24` 与 DeepSeek Harness (`dsh`) `>= 0.1.7-rc.2`（本项目零外部运行时依赖）。
 
 ```text
 .

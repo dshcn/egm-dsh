@@ -33,7 +33,7 @@
     }
   },
   "engines": {
-    "node": ">=22",
+    "node": ">=24",
     "dsh": ">=0.1.7-rc.2"
   },
   "peerDependencies": {

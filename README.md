@@ -14,7 +14,7 @@
 
 ## 安装
 
-需要 DeepSeek Harness (`dsh`) `>= 0.1.7-rc.2`（Node.js `>= 22`）。
+需要 DeepSeek Harness (`dsh`) `>= 0.1.7-rc.2`（Node.js `>= 24`）。
 
 1. 前往本仓库的 **Releases** 页面下载最新的插件压缩包 `egm-dsh-<version>.tgz`。
 2. 在终端中安装插件：

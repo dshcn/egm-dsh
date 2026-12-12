@@ -79,7 +79,7 @@ describe('DeepSeek Harness Cordis plugin manifest and metadata', () => {
     assert.ok(fs.existsSync(path.join(REPO_ROOT, pkg.icon)));
     assert.equal(pkg.dsh?.bundle?.patch, './cordis.patch.yml');
     assert.ok(fs.existsSync(path.join(REPO_ROOT, pkg.dsh.bundle.patch)));
-    assert.equal(pkg.engines.node, '>=22');
+    assert.equal(pkg.engines.node, '>=24');
     assert.equal(pkg.engines.dsh, `>=${HOST_MIN_VERSION}`);
     assert.ok(pkg.peerDependencies['@deepseek-ai/cordis']);
     assert.equal(pkg.scripts.pack, 'npm pack');
@@ -356,29 +356,53 @@ describe('Staging installer (`install.mjs`)', () => {
   });
 });
 
+function runNpmPack(packDestination, cacheDir) {
+  const env = { ...process.env, npm_config_cache: cacheDir };
+  const args = ['pack', '--pack-destination', packDestination];
+  const npmExecPath = process.env.npm_execpath;
+  if (npmExecPath && /\.[cm]?js$/i.test(npmExecPath) && fs.existsSync(npmExecPath)) {
+    return execFileSync(process.execPath, [npmExecPath, ...args], {
+      cwd: REPO_ROOT,
+      env,
+      encoding: 'utf8',
+    });
+  }
+  const bundledNpmCli = path.join(
+    path.dirname(process.execPath),
+    'node_modules',
+    'npm',
+    'bin',
+    'npm-cli.js',
+  );
+  if (fs.existsSync(bundledNpmCli)) {
+    return execFileSync(process.execPath, [bundledNpmCli, ...args], {
+      cwd: REPO_ROOT,
+      env,
+      encoding: 'utf8',
+    });
+  }
+  return execFileSync('npm', args, {
+    cwd: REPO_ROOT,
+    env,
+    encoding: 'utf8',
+    shell: process.platform === 'win32',
+  });
+}
+
 describe('`npm pack` tarball build', () => {
   it('builds a self-contained .tgz from the repo root that loads standalone', async () => {
     const tmp = makeTempDir('egm-dsh-npm-pack-');
     const cacheDir = path.join(tmp, 'npm-cache');
     fs.mkdirSync(cacheDir);
     try {
-      const npmBin = process.platform === 'win32' ? 'npm.cmd' : 'npm';
-      const stdout = execFileSync(
-        npmBin,
-        ['pack', '--pack-destination', tmp],
-        {
-          cwd: REPO_ROOT,
-          env: { ...process.env, npm_config_cache: cacheDir },
-          encoding: 'utf8',
-        },
-      );
+      const stdout = runNpmPack(tmp, cacheDir);
       const tarballName = stdout.trim().split(/\r?\n/).pop();
       const tarballPath = path.join(tmp, tarballName);
       assert.ok(fs.existsSync(tarballPath), `Missing tarball: ${tarballPath}`);
 
       const extractDir = path.join(tmp, 'extracted');
       fs.mkdirSync(extractDir);
-      execFileSync('tar', ['-xzf', tarballPath, '-C', extractDir]);
+      execFileSync('tar', ['-xzf', tarballName, '-C', 'extracted'], { cwd: tmp });
 
       const pkgRoot = path.join(extractDir, 'package');
       assert.ok(fs.existsSync(path.join(pkgRoot, 'package.json')));
