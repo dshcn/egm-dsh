@@ -36,11 +36,11 @@ jobs:
       version: ${{ steps.meta.outputs.version }}
       tarball: ${{ steps.pack.outputs.tarball }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 24
 
@@ -81,7 +81,7 @@ jobs:
           printf 'tarball=%s\n' "${TARBALL}" >> "${GITHUB_OUTPUT}"
 
       - name: Upload release artifacts
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: egm-dsh-release
           path: |
@@ -98,7 +98,7 @@ jobs:
       contents: write
     steps:
       - name: Download release artifacts
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: egm-dsh-release
           path: dist
