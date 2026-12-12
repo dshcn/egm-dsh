@@ -1,7 +1,6 @@
 {
   "name": "egm-dsh",
   "version": "0.2.0",
-  "private": true,
   "description": "Elephant-Goldfish Model (EGM) DeepSeek Harness 插件：带着上下文构思，用全新视角评审设计文档。",
   "type": "module",
   "icon": "./icon.svg",
@@ -39,11 +38,12 @@
   "peerDependencies": {
     "@deepseek-ai/cordis": "^4.0.4"
   },
-  "author": "Google",
-  "homepage": "https://egm.dev",
+  "author": "dshcn",
+  "homepage": "https://github.com/dshcn/egm-dsh",
   "repository": {
     "type": "git",
-    "url": "https://github.com/google/elephant-goldfish-model"
+    "url": "https://github.com/dshcn/egm-dsh"
   },
+  "keywords": ["dsh", "dsh-plugin", "deepseek", "harness", "egm", "design-review"],
   "license": "Apache-2.0"
 }
