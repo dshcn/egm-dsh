@@ -1,0 +1,141 @@
+# Copyright 2026 Google LLC.
+# SPDX-License-Identifier: Apache-2.0
+
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*.*.*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag matching package.json version (e.g. v0.2.0)'
+        required: true
+        type: string
+      draft:
+        description: 'Create as a draft release'
+        required: false
+        default: true
+        type: boolean
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Verify and pack release tarball
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      tag: ${{ steps.meta.outputs.tag }}
+      version: ${{ steps.meta.outputs.version }}
+      tarball: ${{ steps.pack.outputs.tarball }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Resolve and validate version
+        id: meta
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          REF_NAME: ${{ github.ref_name }}
+          INPUT_TAG: ${{ inputs.tag }}
+        run: |
+          if [ "${EVENT_NAME}" = "workflow_dispatch" ]; then
+            TAG="${INPUT_TAG}"
+          else
+            TAG="${REF_NAME}"
+          fi
+          if ! printf '%s' "${TAG}" | grep -Eq '^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$'; then
+            echo "Invalid release tag: ${TAG} (expected vMAJOR.MINOR.PATCH)" >&2
+            exit 1
+          fi
+          TAG_VERSION="${TAG#v}"
+          PKG_VERSION="$(node -p "require('./package.json').version")"
+          if [ "${TAG_VERSION}" != "${PKG_VERSION}" ]; then
+            echo "Tag version (${TAG_VERSION}) does not match package.json version (${PKG_VERSION})" >&2
+            exit 1
+          fi
+          printf 'tag=%s\nversion=%s\n' "${TAG}" "${PKG_VERSION}" >> "${GITHUB_OUTPUT}"
+
+      - name: Run test suite
+        run: npm test
+
+      - name: Pack tarball and generate checksums
+        id: pack
+        run: |
+          mkdir -p dist
+          TARBALL="$(npm pack --pack-destination dist | tail -n 1)"
+          test -f "dist/${TARBALL}"
+          (cd dist && sha256sum "${TARBALL}" > SHA256SUMS && sha256sum -c SHA256SUMS)
+          printf 'tarball=%s\n' "${TARBALL}" >> "${GITHUB_OUTPUT}"
+
+      - name: Upload release artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: egm-dsh-release
+          path: |
+            dist/*.tgz
+            dist/SHA256SUMS
+          retention-days: 7
+
+  publish:
+    name: Publish GitHub Release
+    needs: [build]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - name: Download release artifacts
+        uses: actions/download-artifact@v4
+        with:
+          name: egm-dsh-release
+          path: dist
+
+      - name: Verify checksums
+        run: |
+          (cd dist && sha256sum -c SHA256SUMS)
+
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          RELEASE_TAG: ${{ needs.build.outputs.tag }}
+          TARBALL: ${{ needs.build.outputs.tarball }}
+          IS_DRAFT: ${{ github.event_name == 'workflow_dispatch' && inputs.draft || false }}
+        run: |
+          EXTRA_FLAGS=()
+          if [ "${IS_DRAFT}" = "true" ]; then
+            EXTRA_FLAGS+=(--draft)
+          fi
+          NOTES="$(cat <<EOF
+          DeepSeek Harness (\`dsh\`) plugin release \`${RELEASE_TAG}\`.
+
+          ### Install
+
+          \`\`\`sh
+          dsh plugin add ./${TARBALL}
+          \`\`\`
+
+          Verify integrity with \`sha256sum -c SHA256SUMS\`.
+          EOF
+          )"
+          gh release create "${RELEASE_TAG}" \
+            "dist/${TARBALL}" \
+            dist/SHA256SUMS \
+            --repo "${GH_REPO}" \
+            --title "egm-dsh ${RELEASE_TAG}" \
+            --notes "${NOTES}" \
+            --generate-notes \
+            "${EXTRA_FLAGS[@]}"

@@ -1,0 +1,5 @@
+# Copyright 2026 Google LLC. SPDX-License-Identifier: Apache-2.0
+# Experimental DeepSeek Harness (dsh) bundle patch for EGM.
+- insert:
+    - id: egm
+      name: 'egm-dsh'
